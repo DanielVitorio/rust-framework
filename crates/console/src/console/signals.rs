@@ -571,12 +571,15 @@ impl Shutdown {
 }
 
 pub fn trap_stop(console: &Console) -> std::io::Result<tokio::sync::watch::Receiver<bool>> {
-    let mut signals = vec![Signal::Interrupt];
-    #[cfg(unix)]
-    signals.push(Signal::Terminate);
+    // Windows has no `SIGTERM`, so Ctrl+C is the only way to ask it to stop.
+    let stop_signals = [
+        Signal::Interrupt,
+        #[cfg(unix)]
+        Signal::Terminate,
+    ];
 
     let (stop, stopping) = tokio::sync::watch::channel(false);
-    console.trap(signals, move |_| {
+    console.trap(stop_signals, move |_| {
         stop.send_replace(true);
     })?;
     Ok(stopping)
